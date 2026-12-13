@@ -1,4 +1,4 @@
-# EasySQL Brand Kit — export pipeline
+# esql Brand Kit — export pipeline
 #
 # Requires ImageMagick 7 (built with librsvg) and Python 3.8+.
 # `make` regenerates every raster, platform and social export and validates the result.

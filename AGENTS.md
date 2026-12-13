@@ -4,15 +4,14 @@ Project instructions for AI agents working in this repository.
 
 ## What this is
 
-EasySQL brand kit: logo, icon, platform, social and loader assets, usage rules,
-and the pipeline that generates every raster, container export, platform layer and
-loader poster. A Clearsoft product.
+**esql** Monochrome Edition brand kit (a Clearsoft product): Dual Join logos,
+icons, platform packages, social cards, and monochrome loaders, plus the build
+pipeline that generates every export.
 
 Full brand guide: [`docs/logo-specification.md`](docs/logo-specification.md).
-The README is the public index.
-
+Public index: [`README.md`](README.md). Interactive showcase: `index.html`.
 All assets are governed by the Clearsoft Brand & Trademark License
-([`LICENSE`](LICENSE)); do not redistribute outside its terms.
+([`LICENSE`](LICENSE)).
 
 ## Layout
 
@@ -21,38 +20,35 @@ README.md                       Public brand kit index
 AGENTS.md                       This file
 LICENSE                         Clearsoft Brand & Trademark License
 Makefile                        Export pipeline
-docs/logo-specification.md      Brand usage guide
+docs/logo-specification.md      Brand usage guide (v2.0 Monochrome Edition)
 logo/
-  source/                       Editable text SVGs (masters)
-  exports/svg/                  Outlined distribution SVGs (cropped)
+  source/                       Editable text SVGs (Original, Solid, -bg)
+  exports/svg/                  Outlined distribution SVGs (cropped + 8px border)
   exports/png/{1x,2x,3x}/       Logo rasters
 icon/
-  source/                       Editable icon SVGs (standard, 16/24, one-color, platform)
-  exports/svg/                  Outlined distribution SVGs
+  source/                       Editable icon SVGs (Solid 07/08, Outline 07o/08o, small, platform)
+  exports/svg/                  Outlined distribution SVGs (full canvas)
   exports/png/<size>x<size>/    16-1024 px rasters
-  exports/ico/                  Windows ICO (16-256)
+  exports/ico/                  Windows ICOs (16-256)
   exports/web/                  favicon, PWA, maskable, adaptive, themed, Apple touch, Android
   exports/macos/AppIcon.icns    macOS icon
-loaders/                        Animated SVG loaders (dark/light variants)
+loaders/                        Animated monochrome SVG loaders (dark/light variants)
   static/                       Generated reduced-motion posters
   exports/{gif,webp}/          Generated animated compatibility exports
 social/
   exports/                      Generated Open Graph card and social avatar (SVG/PNG)
-scripts/export.py               Raster, platform and social export pipeline
+scripts/export.py               Raster, platform, loader and social export pipeline
 scripts/loaders.json            Loader dimensions/durations for animated exports
 scripts/loaders.py              Static loader poster generation
 scripts/loaders_animated.mjs    Chrome/FFmpeg animated export
 scripts/check_animated.py       Animated loader validation
 scripts/outline.py              Text-to-path step (source -> exports/svg)
-index.html                      Static brand showcase (site entry point; includes the loader preview)
+index.html                      Static brand showcase (served from repo root)
 ```
 
 `variants/` is gitignored scratch for design comparisons; do not commit it.
-
-The repository is served as a static site from the root, with `index.html` as
-the entry point. Download links use relative paths; each one gets a copy-URL
-button that resolves the absolute URL at runtime, so keep new asset links
-relative to preserve the hosting origin in copied URLs.
+Download links in `index.html` and docs use relative paths so copied URLs
+preserve the hosting origin.
 
 ## Build
 
@@ -67,96 +63,56 @@ make ico          # Windows ICOs
 make platform     # favicon/PWA/maskable/adaptive/themed/Apple/Android set
 make macos        # AppIcon.icns
 make social       # Open Graph card and social avatar in social/exports/
-make check        # validate rasters, platform layers, social cards, ICO/ICNS frames, and loader structure/posters
+make check        # validate rasters, platform layers, social cards, ICO/ICNS frames, and loaders
 make check-animated # validate animated loader dimensions, frames, loops and alpha
-make clean        # delete generated exports, social cards, loader posters and animated formats (run make outline and make loaders afterwards)
+make clean        # delete generated exports, social cards, loader posters and animated formats
 ```
 
-- `make` requires ImageMagick 7 with librsvg and Python 3.8+.
-- `make animated` requires Node 22+, Chrome/Chromium and FFmpeg;
-  `make check-animated` requires `ffprobe`.
-- `make outline` additionally requires HarfBuzz (`hb-shape`), fontTools, and
-  Inter, Space Grotesk and Geist installed. It resolves fonts with `fc-match`
-  and fails when the family does not match.
-- Exports are byte-reproducible; PNG date chunks are excluded.
+- `make` requires ImageMagick 7 (built with librsvg) and Python 3.8+.
+- `make animated` requires Node 22+, Chrome/Chromium and FFmpeg; `make check-animated` requires `ffprobe`.
+- `make outline` requires HarfBuzz (`hb-shape`), fontTools, and **JetBrains Mono Bold** (TTF with `OS/2.usWeightClass == 700`). `scripts/outline.py` validates both family and weight via `fc-match` + `TTFont` so it cannot silently fall back to SemiBold (600) or Regular.
+- Outputs are byte-reproducible; PNG date chunks are excluded.
 
 ## Release
 
 Manual, no CI: validate, then tag and publish with `gh`.
 
-1. From a clean `main`, `make outline && make` must leave `git status` clean
-   (exports are reproducible), and `make check` plus `make check-animated` must
-   pass.
-2. Tag and publish in one step, on the `main` commit, with the kit attached:
+1. From a clean `main`, `make outline && make` must leave `git status` clean,
+   and `make check` plus `make check-animated` must pass.
+2. Tag and publish in one step on the `main` commit (`v3.0.0` for the esql Monochrome Edition refresh):
 
 ```sh
 git archive --format=zip --prefix=brand-kit/ -o /tmp/easysql-brand-kit.zip \
   HEAD README.md LICENSE docs logo/exports icon/exports loaders social/exports
 gh release create vX.Y.Z /tmp/easysql-brand-kit.zip --target <sha> \
-  --title "EasySQL Brand Kit vX.Y.Z" --latest --notes-file -
+  --title "esql Brand Kit vX.Y.Z" --latest --notes-file -
 ```
 
-- Tags are lightweight (`v1.0.0`, `v2.0.0`); `gh release create --target`
-  creates the tag, so no separate `git push --tags`.
-- Bump the major when a pinned asset changes shape or file: v2.0.0 was the
-  identity refresh, not an additive change.
-- The asset is always `easysql-brand-kit.zip` and carries distribution only:
-  `README.md`, `LICENSE`, `docs/`, the `exports/` trees, `loaders/` and
-  `social/`. Sources, `scripts/`, `Makefile` and `index.html` stay in the
-  repository.
-- Notes in English (what changed, what is included, build, download); publish
-  the release, never leave it as a draft.
-- `gh` must be authenticated with `repo` scope on `Clearsoft-net/easysql-brand`.
+- Bump the major when a pinned asset changes shape or file (`v3.0.0` = `esql` Monochrome Edition / Dual Join).
+- `easysql-brand-kit.zip` ships distribution only (`README.md`, `LICENSE`, `docs/`, `*/exports/`, `loaders/`, `social/`); sources, `scripts/`, `Makefile`, and `index.html` stay in the repo.
+- Publish the release directly (never draft); `gh` requires `repo` scope on `Clearsoft-net/easysql-brand`.
 
 ## Source vs exports
 
 - Edit only `*/source/`. `*/exports/` is generated; never hand-edit it.
-- `source/` SVGs use live text and require the fonts above.
-- `exports/svg/` SVGs are outlined and self-contained; they are the files
-  linked from the README and the input for every export.
-- Logo `exports/svg/` files are cropped to the artwork with an 8 px
-  transparent border at 1× (same canvas as the 1× PNG); icon SVGs keep the
-  full canvas. The `-bg` sources use the distribution crop viewBox so the
-  opaque canvas matches the export exactly.
-- After editing a source, run `make outline`, then `make`.
-- `loaders/*.svg` are the animated sources; `loaders/static/` is generated by
-  `make loaders` and `loaders/exports/` by `make animated`. After editing a
-  loader, run both.
-- `social/exports/` is generated by `make social` from the outlined logo and
-  icon. It contains no live text; do not hand-edit it.
+- `logo/source/` SVGs use live `<text>` (`JetBrains Mono`, `700`, `letter-spacing="-0.025em"`). After editing a source, run `make outline` then `make`.
+- `logo/exports/svg/` files are cropped to artwork (including stroke half-widths) with an 8 px transparent border at 1× (`193×92` horizontal Original, `191×88` horizontal Solid, `92×134` stacked Original, `88×132` stacked Solid, `105×54` wordmark); icon SVGs keep the full canvas. The `-bg` sources use the distribution crop viewBox and `<rect x="..." y="..." width="100%" height="100%">`.
+- `loaders/*.svg` are animated sources; `loaders/static/` is generated by `make loaders` and `loaders/exports/` by `make animated`.
+- `social/exports/` is generated by `make social`.
 
 ## Brand hard constraints
 
-- The name is `EasySQL` — one word, no space, no dot/slash separator.
-- The wordmark pairs Space Grotesk Bold 700 ("Easy") with Geist Bold 700
-  ("SQL"). "Easy" uses the text color; "SQL" uses `#F97316`.
-- The "yS" seam carries a -1 px optical adjustment (`dx="-1"`); keep it.
-- Monochrome lockups (`logo/source/*-mono.svg`) keep the gradient tile and are
-  the fallback for one-color reproduction, small sizes and light backgrounds.
-  The one-color icon cuts (`icon/source/*-mono.svg`, 07m/08m) knock the E out of
-  a solid tile for true single-ink reproduction. Do not use the orange "SQL" at
-  small sizes on white.
-- Maskable and adaptive icons keep the E inside the platform safe zone; the
-  adaptive foreground layer stays transparent (the gradient belongs to the
-  background layer).
-- The tile gradient is `#F97316` → `#F472B6`; do not recolor, distort or add
-  effects. The monogram "E" stays Inter ExtraBold.
-- Loaders animate only the gradient element or the E bars; never recolor,
-  distort or rotate the monogram. Keep the E upright.
-- Every animated loader ships with a static poster in `loaders/static/`; use
-  `<picture>` (or a host motion check) for `prefers-reduced-motion`.
-- Animated exports keep the same gradient and alpha. WebP is the default
-  loader format (image semantics, native loop, alpha). GIF is a 1-bit-alpha
-  compatibility fallback.
-- Use one loader per view and pair it with a text status; never use the
-  wordmark as a spinner.
-- 16/24 px icons use the small cut (`icon/source/*-small*.svg`); 32 px and up
-  use the standard icon. Do not use the standard icon for 16/24.
-- The logo has no subtitle or tagline.
+- The wordmark is strictly lowercase **`esql`** — never `ESQL`, `eSQL`, `EasySQL`, or `Easy SQL`. No subtitle, tagline, or separator.
+- Typography: **JetBrains Mono Bold (700)** with `-0.025em` tracking for `esql`.
+- Palette is strictly monochrome: `#000000` (Pure Black), `#FFFFFF` (Pure White), and neutral grays (`#0A0A0A`, `#171717`, `#262626`, `#E5E5E5`, `#A3A3A3`). Zero chromatic accents, gradients, shadows, or glows.
+- Dual Join mark: `72×72` rounded tile (`rx="16"`) with two `18×14` nodes and `3.5 px` miter orthogonal paths. Always keep explicit `fill="none"` on stroked `<path>` and `<rect>` elements so SVG renderers never fill L-corner triangles.
+- **Solid (`07`/`08`)** is the default for icons, favicons, app bundles (`AppIcon.icns`, `apple-touch-icon.png`, Android), and social avatars (`08` `#000000` tile for universal/light/desktop; `07` `#FFFFFF` tile for dark). **Original (`01`–`04`, `07o`–`08o`)** uses a transparent `2.5 px` outline frame.
+- `16 px` and `24 px` icons use the pixel-grid small cuts (`icon/source/*-small*.svg`); `32 px` and up use the `80×80` icons.
+- Loaders allow only `#000000`, `#FFFFFF`, `#E5E5E5` (`#FFFFFF` at 14% opacity for dark tracks), must keep `fill`/`stroke` attributes inline for static posters, and ship a static poster in `loaders/static/` (`<picture>` for `prefers-reduced-motion`). WebP is the default animated loader format; GIF is the fallback.
 
 ## Conventions
 
-- Documentation, code comments and commit messages: English.
+- Documentation, code comments, and commit messages: English.
 - Conventional commits (`feat:`, `fix:`, `docs:`, `chore:`), imperative.
 - Do not commit `variants/` or hand-edit generated exports (`*/exports/`, `loaders/static/`, `loaders/exports/`).
-- Do not push or tag without the owner's instruction.
+- Do not push or tag without explicit permission.

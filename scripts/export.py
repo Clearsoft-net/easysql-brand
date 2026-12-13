@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate the EasySQL brand kit raster, platform and social exports.
+"""Regenerate the esql brand kit raster, platform and social exports.
 
 Requires ImageMagick 7 built with librsvg, and Python 3.8+.
 Paths resolve from the repository root, so the script can be run from anywhere.
@@ -23,47 +23,56 @@ MAGICK = os.environ.get("MAGICK", "magick")
 
 LOGO_SOURCES = (
     "01-dark-horizontal",
-    "01-dark-horizontal-mono",
+    "01-dark-horizontal-solid",
     "02-light-horizontal",
-    "02-light-horizontal-mono",
+    "02-light-horizontal-solid",
     "03-dark-stacked",
-    "03-dark-stacked-mono",
+    "03-dark-stacked-solid",
     "04-light-stacked",
-    "04-light-stacked-mono",
+    "04-light-stacked-solid",
     "05-dark-text-only",
-    "05-dark-text-only-mono",
     "06-light-text-only",
-    "06-light-text-only-mono",
 )
 ICON_SOURCES = (
     "07-dark-icon-only",
     "08-light-icon-only",
-    "07-dark-icon-only-mono",
-    "08-light-icon-only-mono",
+    "07-dark-icon-only-outline",
+    "08-light-icon-only-outline",
 )
 SMALL_ICON_SOURCES = {
     "07-dark-icon-only": "07-dark-icon-small",
     "08-light-icon-only": "08-light-icon-small",
-    "07-dark-icon-only-mono": "07-dark-icon-small-mono",
-    "08-light-icon-only-mono": "08-light-icon-small-mono",
+    "07-dark-icon-only-outline": "07-dark-icon-small-outline",
+    "08-light-icon-only-outline": "08-light-icon-small-outline",
 }
 SMALL_ICON_SIZES = (16, 24)
 SMALL_ICO_SIZES = (16, 20, 24)
 
 LOADER_SOURCES = (
-    "01-orbit",
-    "02-e-assemble",
-    "02-e-assemble-light",
+    "01-orbit-dark",
+    "01-orbit-light",
+    "02-join-pulse-dark",
+    "02-join-pulse-light",
     "03-query-bar-dark",
     "03-query-bar-light",
-    "04-dots",
+    "04-dots-dark",
+    "04-dots-light",
     "05-splash-dark",
     "05-splash-light",
 )
 LOADER_DIR = ROOT / "loaders"
 LOADER_STATIC_DIR = LOADER_DIR / "static"
-LOADER_GRADIENT = {"#F97316", "#F472B6"}
-LOADER_FORBIDDEN = {"text", "script", "image", "foreignObject", "filter"}
+LOADER_ALLOWED_COLORS = {"#000000", "#FFFFFF", "#E5E5E5"}
+LOADER_FORBIDDEN = {
+    "text",
+    "script",
+    "image",
+    "foreignObject",
+    "filter",
+    "linearGradient",
+    "radialGradient",
+    "stop",
+}
 LOADER_STYLE_RE = re.compile(r"  <style>.*?</style>\n", re.S)
 
 
@@ -83,11 +92,15 @@ MASKABLE_SIZES = (192, 512)
 ADAPTIVE_SIZE = 432
 SOCIAL_DIR = ROOT / "social/exports"
 BACKGROUND_SVGS = {
-    "01-dark-horizontal-bg": "#0F2B3D",
+    "01-dark-horizontal-bg": "#000000",
+    "01-dark-horizontal-solid-bg": "#000000",
     "02-light-horizontal-bg": "#FFFFFF",
-    "03-dark-stacked-bg": "#0F2B3D",
+    "02-light-horizontal-solid-bg": "#FFFFFF",
+    "03-dark-stacked-bg": "#000000",
+    "03-dark-stacked-solid-bg": "#000000",
     "04-light-stacked-bg": "#FFFFFF",
-    "05-dark-text-only-bg": "#0F2B3D",
+    "04-light-stacked-solid-bg": "#FFFFFF",
+    "05-dark-text-only-bg": "#000000",
     "06-light-text-only-bg": "#FFFFFF",
 }
 SVG_TAG_RE = re.compile(r"<svg ([^>]*)>(.*)</svg>", re.S)
@@ -251,37 +264,36 @@ def build_ico():
 
 
 def build_platform():
-    dark = ROOT / "icon/exports/svg" / "07-dark-icon-only.svg"
     light = ROOT / "icon/exports/svg" / "08-light-icon-only.svg"
+    maskable = ROOT / "icon/exports/svg" / "maskable-icon.svg"
     web = ROOT / "icon/exports/web"
 
     for size in FAVICON_SIZES:
         out = web / f"favicon-{size}x{size}.png"
-        render(icon_source("07-dark-icon-only", size, (16,)), out, size)
+        render(icon_source("08-light-icon-only", size, (16,)), out, size)
         print(f"web     {out.relative_to(ROOT)}")
 
     with tempfile.TemporaryDirectory() as tmp:
         blobs = []
         for size in FAVICON_SIZES:
             frame = Path(tmp) / f"{size}.png"
-            render(dark, frame, size, depth=8)
+            render(icon_source("08-light-icon-only", size, (16,)), frame, size, depth=8)
             blobs.append((size, frame.read_bytes()))
     favicon = web / "favicon.ico"
     favicon.parent.mkdir(parents=True, exist_ok=True)
     favicon.write_bytes(ico_bytes(blobs))
     print(f"web     {favicon.relative_to(ROOT)}")
 
-    # iOS needs an opaque icon; the light variant is designed for light backgrounds.
+    # iOS needs an opaque icon; maskable renders the Dual Join on pure black.
     out = web / "apple-touch-icon.png"
-    render(light, out, APPLE_TOUCH_SIZE, background="#FFFFFF")
+    render(maskable, out, APPLE_TOUCH_SIZE, background="#000000")
     print(f"web     {out.relative_to(ROOT)}")
 
     for size in PLATFORM_ICON_SIZES:
         out = web / f"android-chrome-{size}x{size}.png"
-        render(dark, out, size)
+        render(light, out, size)
         print(f"web     {out.relative_to(ROOT)}")
 
-    maskable = ROOT / "icon/exports/svg" / "maskable-icon.svg"
     for size in MASKABLE_SIZES:
         out = web / f"maskable-{size}x{size}.png"
         render(maskable, out, size)
@@ -301,7 +313,7 @@ def build_platform():
     print(f"web     {out.relative_to(ROOT)}")
 
     copy_asset(
-        ROOT / "icon/exports/svg" / "07-dark-icon-small.svg",
+        ROOT / "icon/exports/svg" / "08-light-icon-small.svg",
         web / "favicon.svg",
     )
 
@@ -312,7 +324,7 @@ def build_macos():
         for _, size in ICNS_TYPES:
             if size not in frames:
                 frame = Path(tmp) / f"{size}.png"
-                render(icon_source("07-dark-icon-only", size, (16,)), frame, size, depth=8)
+                render(icon_source("08-light-icon-only", size, (16,)), frame, size, depth=8)
                 frames[size] = frame.read_bytes()
     out = ROOT / "icon/exports/macos/AppIcon.icns"
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -366,8 +378,8 @@ def social_og_svg():
     logo = ROOT / "logo/exports/svg" / "01-dark-horizontal.svg"
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">\n'
-        '  <rect width="1200" height="630" fill="#0F2B3D"/>\n'
-        f"{place_logo(logo, 720, 1200, 630)}\n"
+        '  <rect width="1200" height="630" fill="#000000"/>\n'
+        f"{place_logo(logo, 520, 1200, 630)}\n"
         "</svg>\n"
     )
 
@@ -376,7 +388,7 @@ def social_avatar_svg():
     icon = ROOT / "icon/exports/svg" / "07-dark-icon-only.svg"
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">\n'
-        '  <rect width="512" height="512" fill="#0F2B3D"/>\n'
+        '  <rect width="512" height="512" fill="#000000"/>\n'
         f"{embed_svg(icon, 96, 96, 320, 320)}\n"
         "</svg>\n"
     )
@@ -460,7 +472,7 @@ def local_tag(tag):
 
 
 def loader_structure_errors(path, animated):
-    """Validate one loader SVG: no text/scripts/filters, brand gradient, CSS rules."""
+    """Validate one loader SVG: no text/scripts/filters/gradients, monochrome palette, CSS rules."""
     try:
         root = ElementTree.parse(path).getroot()
     except ElementTree.ParseError as exc:
@@ -475,13 +487,11 @@ def loader_structure_errors(path, animated):
     for tag in sorted(tags & LOADER_FORBIDDEN):
         errors.append(f"{relative}: forbidden <{tag}>")
 
-    stops = {
-        element.get("stop-color")
-        for element in root.iter()
-        if local_tag(element.tag) == "stop"
-    }
-    if stops != LOADER_GRADIENT:
-        errors.append(f"{relative}: gradient stops {sorted(stops)}")
+    for element in root.iter():
+        for attr in ("fill", "stroke"):
+            value = element.get(attr)
+            if value is not None and value != "none" and value not in LOADER_ALLOWED_COLORS:
+                errors.append(f"{relative}: forbidden {attr} color {value}")
 
     style = "".join(
         element.text or ""
