@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img">
+  <title>esql loading</title>
+  <g transform="translate(8 8)">
+    <rect x="4" y="4" width="72" height="72" rx="16" fill="#000000"/>
+    <rect class="node-a" x="19" y="21" width="18" height="14" fill="#FFFFFF"/>
+    <rect class="node-b" x="43" y="45" width="18" height="14" fill="#FFFFFF"/>
+    <path class="link-top" d="M37 28H52V45" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linejoin="miter"/>
+    <path class="link-bot" d="M28 35V52H43" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linejoin="miter"/>
+  </g>
+</svg>

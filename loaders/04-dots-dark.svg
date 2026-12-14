@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 20" width="60" height="20" role="img">
+  <title>esql loading</title>
+  <style>
+    .dot {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: dot-pulse 1.2s ease-in-out infinite;
+    }
+    .dot-2 { animation-delay: 0.12s; }
+    .dot-3 { animation-delay: 0.24s; }
+    @keyframes dot-pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      35% { transform: scale(0.68); opacity: 0.45; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .dot { animation: none; }
+    }
+  </style>
+  <circle class="dot" cx="12" cy="10" r="5" fill="#FFFFFF"/>
+  <circle class="dot dot-2" cx="30" cy="10" r="5" fill="#FFFFFF"/>
+  <circle class="dot dot-3" cx="48" cy="10" r="5" fill="#FFFFFF"/>
+</svg>

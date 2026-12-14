@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img">
+  <title>esql loading</title>
+  <circle cx="24" cy="24" r="19" fill="none" stroke="#E5E5E5" stroke-width="4"/>
+  <g class="orbit" transform="rotate(-90 24 24)">
+    <circle cx="24" cy="24" r="19" fill="none" stroke="#000000" stroke-width="4" stroke-linecap="round" stroke-dasharray="48 71.3805"/>
+  </g>
+</svg>

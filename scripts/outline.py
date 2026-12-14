@@ -2,7 +2,7 @@
 """Outline the text in the brand SVGs from source/ into exports/svg/.
 
 Uses HarfBuzz for shaping (kerning) and fontTools for the glyph outlines.
-Requires Inter ExtraBold, Space Grotesk Bold, and Geist Bold installed.
+Requires JetBrains Mono Bold installed.
 
 Logo exports are cropped to the artwork with a transparent border so the
 distribution SVG matches the 1x PNG; icon exports keep the full canvas.
@@ -15,6 +15,7 @@ import math
 import re
 import subprocess
 from pathlib import Path
+from xml.etree import ElementTree
 
 from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.svgPathPen import SVGPathPen
@@ -33,9 +34,11 @@ ATTR_RE = re.compile(r'([\w-]+)="([^"]*)"')
 TSPAN_RE = re.compile(r"<tspan ([^>]*)>(.*?)</tspan>", re.S)
 FAMILY_RE = re.compile(r"'([^']+)'|\"([^\"]+)\"")
 RECT_RE = re.compile(r"  <rect ([^>]*)/>")
-POLYGON_RE = re.compile(r"  <polygon ([^>]*)/>")
-PATH_RE = re.compile(r"  <path ([^>]*)/>")
 SVG_RE = re.compile(r"<svg ([^>]*)>")
+TRANSLATE_RE = re.compile(
+    r"translate\(\s*(-?\d+(?:\.\d+)?)(?:[\s,]+(-?\d+(?:\.\d+)?))?\s*\)"
+)
+SKIP_BOUND_TAGS = {"defs", "mask", "clipPath"}
 
 
 def font_path(family: str, weight: int) -> Path:
@@ -52,12 +55,29 @@ def font_path(family: str, weight: int) -> Path:
     path = Path(file)
     if not path.exists():
         raise SystemExit(f"font file missing: {path}")
+    actual_weight = TTFont(path)["OS/2"].usWeightClass
+    if actual_weight != weight:
+        raise SystemExit(
+            f"font weight mismatch for {family} {style}: "
+            f"{path} has OS/2.usWeightClass={actual_weight}, expected {weight}"
+        )
     return path
 
 
 def family_of(value: str) -> str:
     match = FAMILY_RE.search(value)
     return (match.group(1) or match.group(2)) if match else value.split(",")[0].strip()
+
+
+def parse_letter_spacing(value: str | None, font_size: float) -> float:
+    if not value or value == "normal":
+        return 0.0
+    value = value.strip()
+    if value.endswith("em"):
+        return float(value[:-2]) * font_size
+    if value.endswith("px"):
+        return float(value[:-2])
+    return float(value)
 
 
 def merge_bounds(first, second):
@@ -76,8 +96,7 @@ def merge_bounds(first, second):
 def split_runs(content):
     """Split text content into (text, tspan attrs or None) runs.
 
-    Handles both <tspan>Easy</tspan><tspan>SQL</tspan> and the mono form
-    Easy<tspan>SQL</tspan>, where the leading text uses the <text> attrs.
+    Handles both <tspan>...</tspan> and loose text before/between spans.
     """
     runs = []
     cursor = 0
@@ -91,7 +110,7 @@ def split_runs(content):
     return runs
 
 
-def shape_run(text, font_file, size, start_x, baseline):
+def shape_run(text, font_file, size, start_x, baseline, letter_spacing=0.0):
     font = TTFont(font_file)
     upm = font["head"].unitsPerEm
     glyphs = font.getGlyphSet()
@@ -105,7 +124,9 @@ def shape_run(text, font_file, size, start_x, baseline):
     pen = SVGPathPen(glyphs)
     bounds_pen = BoundsPen(glyphs)
     cursor = 0.0
-    for glyph in shaped:
+    last_index = len(shaped) - 1
+    spacing_units = letter_spacing / scale if letter_spacing else 0.0
+    for index, glyph in enumerate(shaped):
         name = glyph["g"]
         dx = glyph.get("dx", 0)
         dy = glyph.get("dy", 0)
@@ -120,6 +141,8 @@ def shape_run(text, font_file, size, start_x, baseline):
         glyphs[name].draw(TransformPen(pen, transform))
         glyphs[name].draw(TransformPen(bounds_pen, transform))
         cursor += glyph["ax"]
+        if spacing_units and index < last_index:
+            cursor += spacing_units
     return pen.getCommands(), cursor * scale, bounds_pen.bounds
 
 
@@ -154,20 +177,25 @@ def outline_text(attrs, content, indent="  "):
         weight = int(run_attrs.get("font-weight", 400))
         family = family_of(run_attrs["font-family"])
         dx = float(run_attrs.get("dx", 0))
-        _, advance, _ = shape_run(text, font_path(family, weight), size, 0.0, baseline)
-        shaped.append((text, run_attrs, advance, dx))
+        letter_spacing = parse_letter_spacing(run_attrs.get("letter-spacing"), size)
+        _, advance, _ = shape_run(
+            text, font_path(family, weight), size, 0.0, baseline, letter_spacing
+        )
+        shaped.append((text, run_attrs, advance, dx, letter_spacing))
         total += advance + dx
 
     start_x = x - total / 2 if anchor == "middle" else x
     cursor = start_x
     output = []
     bounds = None
-    for text, run_attrs, advance, dx in shaped:
+    for text, run_attrs, advance, dx, letter_spacing in shaped:
         size = float(run_attrs["font-size"])
         weight = int(run_attrs.get("font-weight", 400))
         family = family_of(run_attrs["font-family"])
         cursor += dx
-        path, _, run_bounds = shape_run(text, font_path(family, weight), size, cursor, baseline)
+        path, _, run_bounds = shape_run(
+            text, font_path(family, weight), size, cursor, baseline, letter_spacing
+        )
         fill = run_attrs.get("fill", attrs.get("fill", "#000000"))
         output.append(f'{indent}<path d="{path}" fill="{fill}"/>')
         bounds = merge_bounds(bounds, run_bounds)
@@ -201,6 +229,63 @@ def path_bounds(attrs):
     return pen.bounds
 
 
+def local_tag(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1]
+
+
+def parse_translate(transform: str | None) -> tuple[float, float]:
+    if not transform:
+        return (0.0, 0.0)
+    dx = 0.0
+    dy = 0.0
+    for match in TRANSLATE_RE.finditer(transform):
+        dx += float(match.group(1))
+        dy += float(match.group(2) or 0.0)
+    return (dx, dy)
+
+
+def shape_bounds_in_svg(text: str):
+    root = ElementTree.fromstring(text)
+    bounds = None
+
+    def walk(element, tx: float, ty: float, stroke: str | None, stroke_width: str | None):
+        nonlocal bounds
+        tag = local_tag(element.tag)
+        if tag in SKIP_BOUND_TAGS:
+            return
+        dx, dy = parse_translate(element.get("transform"))
+        cur_tx = tx + dx
+        cur_ty = ty + dy
+        cur_stroke = element.get("stroke", stroke)
+        cur_sw = element.get("stroke-width", stroke_width)
+
+        elem_bounds = None
+        if tag == "rect":
+            elem_bounds = rect_bounds(element.attrib)
+        elif tag == "polygon":
+            elem_bounds = polygon_bounds(element.attrib)
+        elif tag == "path":
+            elem_bounds = path_bounds(element.attrib)
+
+        if elem_bounds is not None:
+            x0, y0, x1, y1 = elem_bounds
+            pad = (
+                float(cur_sw or "1") / 2.0
+                if cur_stroke is not None and cur_stroke != "none"
+                else 0.0
+            )
+            bounds = merge_bounds(
+                bounds,
+                (x0 + cur_tx - pad, y0 + cur_ty - pad, x1 + cur_tx + pad, y1 + cur_ty + pad),
+            )
+
+        for child in element:
+            walk(child, cur_tx, cur_ty, cur_stroke, cur_sw)
+
+    walk(root, 0.0, 0.0, None, None)
+    return bounds
+
+
 def outline_svg(text, padding=None):
     bounds = None
 
@@ -217,12 +302,7 @@ def outline_svg(text, padding=None):
     if padding is None:
         return result
 
-    for match in RECT_RE.finditer(text):
-        bounds = merge_bounds(bounds, rect_bounds(dict(ATTR_RE.findall(match.group(1)))))
-    for match in POLYGON_RE.finditer(text):
-        bounds = merge_bounds(bounds, polygon_bounds(dict(ATTR_RE.findall(match.group(1)))))
-    for match in PATH_RE.finditer(text):
-        bounds = merge_bounds(bounds, path_bounds(dict(ATTR_RE.findall(match.group(1)))))
+    bounds = merge_bounds(bounds, shape_bounds_in_svg(text))
     if bounds is None:
         raise SystemExit("cannot crop: no artwork bounds")
 
@@ -239,7 +319,9 @@ def outline_svg(text, padding=None):
         attrs["width"] = str(width)
         attrs["height"] = str(height)
         order = ("xmlns", "viewBox", "width", "height")
-        keys = [key for key in order if key in attrs]
+        keys = [key for key in order if key in attrs] + [
+            key for key in attrs if key not in order
+        ]
         return "<svg " + " ".join(f'{key}="{attrs[key]}"' for key in keys) + ">"
 
     result = SVG_RE.sub(crop_svg, result, count=1)

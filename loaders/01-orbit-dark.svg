@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img">
+  <title>esql loading</title>
+  <style>
+    .orbit {
+      transform-box: view-box;
+      transform-origin: 24px 24px;
+      transform: rotate(-90deg);
+      animation: orbit-spin 1.2s linear infinite;
+    }
+    @keyframes orbit-spin {
+      from { transform: rotate(-90deg); }
+      to { transform: rotate(270deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .orbit { animation: none; }
+    }
+  </style>
+  <circle cx="24" cy="24" r="19" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="4"/>
+  <g class="orbit" transform="rotate(-90 24 24)">
+    <circle cx="24" cy="24" r="19" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-dasharray="48 71.3805"/>
+  </g>
+</svg>
